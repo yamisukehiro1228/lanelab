@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lanelab"
+version = "0.1.0"
+description = "LaneLab — autoresearch for your stroke: single-variable swimming experiments with keep/revert verdicts"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.scripts]
+lanelab = "lanelab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["lanelab*"]
+
+[tool.setuptools.package-data]
+lanelab = ["static/*.html"]
