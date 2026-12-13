@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LaneLab — Autoresearch for Your Stroke</title>
+<style>
+  :root{--bg:#06222e;--card:#0b3342;--ink:#e8f6f9;--muted:#9fc6d1;--accent:#2dd4bf;--warn:#fbbf24;--bad:#f87171}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:2rem 1rem 1rem;text-align:center}
+  h1{margin:0;font-size:2.2rem} h1 span{color:var(--accent)}
+  .tag{color:var(--muted);margin:.4rem auto 0;max-width:640px}
+  main{max-width:820px;margin:0 auto;padding:1rem;display:grid;gap:1rem}
+  .card{background:var(--card);border:1px solid #145065;border-radius:14px;padding:1.1rem 1.2rem}
+  label{display:block;font-size:.85rem;color:var(--muted);margin:.7rem 0 .25rem}
+  select,textarea,input{width:100%;padding:.6rem;border-radius:8px;border:1px solid #1c5b73;background:#08303f;color:var(--ink);font:inherit}
+  button{margin-top:1rem;background:var(--accent);color:#04222b;border:0;border-radius:9px;padding:.7rem 1.3rem;font-weight:700;cursor:pointer}
+  button.secondary{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+  .loop{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:center;margin-top:1rem}
+  .loop b{background:#0b3342;border:1px solid #1c5b73;border-radius:999px;padding:.3rem .8rem;font-size:.85rem}
+  .loop i{color:var(--accent);font-style:normal;align-self:center}
+  .verdict{font-size:1.6rem;font-weight:800} .KEEP{color:var(--accent)} .REVERT{color:var(--bad)} .INCONCLUSIVE{color:var(--warn)}
+  .stop{border-color:var(--bad)} .muted{color:var(--muted)} pre{white-space:pre-wrap;background:#04222b;padding:.8rem;border-radius:8px;overflow:auto}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem} @media(max-width:640px){.grid{grid-template-columns:1fr}}
+  footer{text-align:center;color:var(--muted);padding:1.5rem;font-size:.85rem}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lane<span>Lab</span></h1>
+  <p class="tag">Other AI coaches give you advice. LaneLab gives you an experiment:
+  one variable, an ABBA poolside protocol, a pre-registered success threshold,
+  and a keep / revert verdict from your own data.</p>
+  <div class="loop"><b>Hypothesis</b><i>→</i><b>Experiment</b><i>→</i><b>Measure</b><i>→</i><b>Keep / Revert</b></div>
+</header>
+<main>
+  <section class="card">
+    <h2>1 · What feels wrong in the water?</h2>
+    <div class="grid">
+      <div><label>Stroke</label>
+        <select id="stroke"><option>freestyle</option><option>breaststroke</option><option>backstroke</option><option>butterfly</option></select></div>
+      <div><label>Level</label>
+        <select id="level"><option>beginner</option><option selected>intermediate</option><option>advanced</option></select></div>
+    </div>
+    <label>Describe it in your own words</label>
+    <textarea id="complaint" rows="3">I can only breathe to the right and my left shoulder aches</textarea>
+    <label>Pain right now (0–10, leave blank if none)</label>
+    <input id="pain" type="number" min="0" max="10" step="0.5" value="4">
+    <button id="diagnose">Design my experiment</button>
+    <p class="muted">Educational only — LaneLab does not diagnose. Red-flag symptoms stop the pipeline and refer you to a doctor.</p>
+  </section>
+  <section class="card" id="result" hidden></section>
+  <section class="card" id="judgeCard" hidden>
+    <h2>2 · Enter your ABBA data</h2>
+    <p class="muted" id="metricHint"></p>
+    <div class="grid">
+      <div><label>A — current technique (comma-separated)</label><input id="control" value="5,5,6,5"></div>
+      <div><label>B — single-variable change</label><input id="trial" value="3,3,2,3"></div>
+      <div><label>Guardrail A</label><input id="gcontrol" value="18,18,19,18"></div>
+      <div><label>Guardrail B</label><input id="gtrial" value="19,19,18,19"></div>
+    </div>
+    <button id="judge">Judge my experiment</button>
+    <div id="verdict"></div>
+  </section>
+</main>
+<footer>Built by a four-stroke Grade-2 competitive swimmer, certified lifeguard &amp; community sports instructor · Agent Stack 48</footer>
+<script>
+let experiment = null;
+const $ = id => document.getElementById(id);
+const nums = id => $(id).value.split(',').map(s=>parseFloat(s)).filter(v=>!Number.isNaN(v));
+$('diagnose').onclick = async () => {
+  const pain = $('pain').value === '' ? null : parseFloat($('pain').value);
+  const r = await fetch('/api/diagnose', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({stroke:$('stroke').value, level:$('level').value, complaint:$('complaint').value, pain})});
+  const d = await r.json(); const box = $('result'); box.hidden = false;
+  if (!d.experiment) {
+    box.className = 'card stop';
+    box.innerHTML = `<h2>⛔ Safety gate</h2><p>${d.safety.message}</p><p class="muted">Flags: ${d.safety.flags.join(', ')}</p>`;
+    $('judgeCard').hidden = true; return;
+  }
+  box.className = 'card'; experiment = d.experiment;
+  box.innerHTML = `<h2>${experiment.title}</h2>
+    <p><b>Mechanism.</b> ${experiment.mechanism}</p>
+    <p><b>Self-checks</b></p><ul>${experiment.self_checks.map(c=>`<li>${c}</li>`).join('')}</ul>
+    <p><b>Hypothesis.</b> ${experiment.hypothesis}</p>
+    <p><b>The one variable.</b> ${experiment.variable}</p>
+    <p><b>Intervention.</b> ${experiment.intervention}</p>
+    <p><b>Protocol</b></p><ol>${experiment.protocol.map(s=>`<li>${s}</li>`).join('')}</ol>
+    <p><b>Pre-registered criterion.</b> ${experiment.success_criterion}</p>`;
+  $('metricHint').textContent = `Primary metric: ${experiment.primary_metric} · Guardrail: ${experiment.guardrail_metric}. Sample data is pre-filled — replace it with your poolside numbers.`;
+  $('judgeCard').hidden = false;
+  box.scrollIntoView({behavior:'smooth'});
+};
+$('judge').onclick = async () => {
+  const r = await fetch('/api/judge', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({experiment, control:nums('control'), trial:nums('trial'),
+      guardrail_control:nums('gcontrol'), guardrail_trial:nums('gtrial')})});
+  const d = await r.json();
+  $('verdict').innerHTML = `<p class="verdict ${d.verdict.decision}">${d.verdict.decision}</p>
+    <p>${d.verdict.reason}</p><pre>${JSON.stringify(d.verdict.stats, null, 2)}</pre>
+    <details><summary>Markdown evidence card (saved to ledger)</summary><pre>${d.evidence_card.replace(/</g,'&lt;')}</pre></details>`;
+};
+</script>
+</body>
+</html>
